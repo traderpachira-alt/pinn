@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Varsayılan: her şey kapalı. Hassas yazmalar yalnızca Cloud Functions ile.
+    match /{document=**} { allow read, write: if false; }
+
+    // Profil: sadece kendin okur; istemci yalnızca ad ve bildirim token'ını yazabilir.
+    match /users/{uid} {
+      allow read: if request.auth.uid == uid;
+      allow update: if request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'fcmToken']);
+
+      // Ev/iş gibi sessiz bölgeler ve engellenenler: sadece sahibi.
+      match /quietZones/{id} {
+        allow read, write: if request.auth.uid == uid;
+      }
+      match /blocks/{blocked} {
+        allow read, write: if request.auth.uid == uid;
+      }
+    }
+
+    // Kendi oturumunu okuyabilir; yazma yalnızca startSession/stopSession ile.
+    match /sessions/{uid} {
+      allow read: if request.auth.uid == uid;
+    }
+
+    // Konumlar ASLA istemciye açılmaz (kendi konumun bile). Kural: kapalı.
+    // match /locations/{uid} -> varsayılan deny.
+
+    match /friendships/{key} {
+      allow read: if request.auth.uid in resource.data.members;
+    }
+
+    // Planlı müsaitlik: sahibi yönetir; arkadaşlar listFriendPlans fonksiyonuyla görür.
+    match /plans/{id} {
+      allow read, delete: if request.auth.uid == resource.data.ownerUid;
+      allow create: if request.auth.uid == request.resource.data.ownerUid
+        && request.resource.data.endsAt > request.resource.data.startsAt;
+      allow update: if request.auth.uid == resource.data.ownerUid
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+  }
+}

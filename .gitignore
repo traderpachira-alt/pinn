@@ -1,0 +1,10 @@
+node_modules/
+functions/lib/
+.dart_tool/
+build/
+.flutter-plugins*
+*.log
+.firebase/
+google-services.json
+GoogleService-Info.plist
+.env
